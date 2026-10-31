@@ -7,11 +7,12 @@
   align-items: center;
   justify-content: center;
   gap: $spacing-lg;
-  padding: $spacing-lg;
-  background-color: $color-bg;
+  padding: $spacing-lg max($spacing-lg, calc((100% - 480px) / 2));
   color: $color-text;
-  width: min(480px, 100%);
-  margin: 0 auto;
+  background:
+    linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.6)),
+    url('../../img/background.jpg') center / cover no-repeat fixed,
+    $color-bg;
 }
 
 .lobby-title {
