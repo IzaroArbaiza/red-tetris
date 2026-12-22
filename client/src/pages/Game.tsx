@@ -3,8 +3,10 @@ import { Button } from 'primereact/button'
 import Board from '../components/Board/Board'
 import NextPiece from '../components/NextPiece/NextPiece'
 import Spectrum from '../components/Spectrum/Spectrum'
+import GameResultDialog from '../components/GameResult/GameResultDialog'
 import { createEmptyBoard } from '../game/board'
 import { mergePiece, pieceToPreview, spawnPiece } from '../game/piece'
+import { getGameResult, hasReachedTop } from '../game/result'
 import { socket } from '../services/socket'
 import { BOARD_COLS, type OpponentSpectrum, type PieceData } from '../types/tetris'
 import type { PlayerData } from './Room'
@@ -35,10 +37,14 @@ interface GameProps {
 }
 
 function Game({ roomName, playerName, players, pieces, onLeaveGame }: GameProps) {
+  const [startedWithOpponents] = useState(() => players.some((player) => player.name !== playerName))
   const [board] = useState(createEmptyBoard)
   const [pieceIndex] = useState(0)
   const [activePiece] = useState(() => (pieces[0] ? spawnPiece(pieces[0]) : null))
   const nextPiece = pieceToPreview(pieces[pieceIndex + 1])
+  const [isGameOver] = useState(() => activePiece !== null && hasReachedTop(board, activePiece))
+  const result = getGameResult({ players, playerName, hasLost: isGameOver, startedWithOpponents })
+  const someOpponentAlive = players.some((player) => player.name !== playerName && !player.lost)
 
   useEffect(() => {
     if (pieces.length > 0 && pieceIndex + PIECES_BUFFER >= pieces.length) {
@@ -75,6 +81,12 @@ function Game({ roomName, playerName, players, pieces, onLeaveGame }: GameProps)
           ))}
         </aside>
       </div>
+
+      <GameResultDialog
+        result={result}
+        canKeepWatching={result === 'lost' && someOpponentAlive}
+        onLeave={onLeaveGame}
+      />
     </section>
   )
 }
