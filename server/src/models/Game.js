@@ -6,7 +6,7 @@ export class Game {
 		this.name = name
 		this.players = new Map()	//For shocketId -> Player
 		this.pieces = []			//Piece sequence (could change)
-		this.status = 'waiting'		//waiting || playing for players (multiplayer)
+		this.status = 'waiting'		//waiting || playing || finished
 		this.maxPlayers = 5
 	}
 
@@ -59,8 +59,29 @@ export class Game {
 		return this.pieces.slice(startIndex, startIndex + count)
 	}
 
+	getAlivePlayers() {
+		return Array.from(this.players.values()).filter((player) => !player.lost)
+	}
+
+	//Multiplayer ends when only one player (or none) is still alive
+	//Solo game ends when that player loses
+	shouldFinish() {
+		if(this.status !== 'playing')
+			return false
+		const alive = this.getAlivePlayers().length
+		return this.startedWithPlayers > 1 ? alive <= 1 : alive === 0
+	}
+
+	finish() {
+		this.status = 'finished'
+	}
+
 	start() {
 		this.status = 'playing'
+		this.startedWithPlayers = this.players.size
+		this.players.forEach((player) => {
+			player.lost = false
+		})
 		this.pieces = []
 		this.addMorePieces(20)		//Starting 20 pieces
 	}

@@ -3,6 +3,22 @@ import { Game } from '../models/Game.js'
 const games = new Map()
 const MAX_CHAR = /^[a-zA-Z0-9_-]+$/
 
+function emitGameUpdated(io, game) {
+	io.to(game.name).emit('gameUpdated', {
+		room: game.name,
+		status: game.status,
+		players: Array.from(game.players.values())
+	})
+}
+
+function finishIfOver(game) {
+	if(!game.shouldFinish())
+		return
+	game.finish()
+	const winner = game.getAlivePlayers()[0]
+	console.log(`[Game] Game finished in room ${game.name}. Winner: ${winner?.name ?? 'none'}`)
+}
+
 export function setupSocketEvents(io) {
 	io.on('connection', (socket) => {
 		console.log(`[Socket] User connected with ID: ${socket.id}`)
@@ -25,7 +41,7 @@ export function setupSocketEvents(io) {
 				console.log(`[Game] Room created: ${room}`)
 			}
 			const game = games.get(room)
-			if(game.status === 'playing') {
+			if(game.status !== 'waiting') {
 				socket.emit('error', {message: `Game already started`})
 				return
 			}
@@ -85,6 +101,19 @@ export function setupSocketEvents(io) {
 			})
 		})
 
+		socket.on('gameOver', ({room}) => {
+			const game = games.get(room)
+			if(!game || game.status !== 'playing')
+				return
+			const player = game.players.get(socket.id)
+			if(!player || player.lost)
+				return
+			player.lost = true
+			console.log(`[Game] ${player.name} lost in room ${room}`)
+			finishIfOver(game)
+			emitGameUpdated(io, game)
+		})
+
 		socket.on('disconnect', () => {
 			console.log(`[Socket] User disconnected, ID: ${socket.id}`)
 			games.forEach((game, roomName) => {
@@ -95,14 +124,8 @@ export function setupSocketEvents(io) {
 						console.log(`[Game] Room ${roomName} removed`)
 					} else {
 						console.log(`[Game] ${removedPlayer?.name || 'Player'} left room "${roomName}"`)
-						if(game.status === 'playing' && game.players.size === 1) {
-							game.reset()
-						}
-						io.to(roomName).emit('gameUpdated', {
-							room: game.name,
-							status: game.status,
-							players: Array.from(game.players.values())
-						})
+						finishIfOver(game)
+						emitGameUpdated(io, game)
 					}
 				}
 			})

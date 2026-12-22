@@ -15,6 +15,7 @@ export interface PlayerData {
 }
 
 type RoomPhase = 'waiting' | 'playing'
+type RoomStatus = RoomPhase | 'finished'
 
 function Room() {
   const { roomName, playerName } = useParams<{ roomName: string; playerName: string }>()
@@ -34,10 +35,11 @@ function Room() {
     const handleConnect = () => {
       socket.emit('joinGame', { room: roomName, playerName })
     }
-    socket.on('gameUpdated', (data: { players: PlayerData[]; status: RoomPhase }) => {
+    socket.on('gameUpdated', (data: { players: PlayerData[]; status: RoomStatus }) => {
       setErrorMessage(null)
       setPlayers(data.players)
-      setPhase(data.status)
+      // 'finished': la partida ha terminado, nos quedamos en la pantalla de juego para ver el resultado
+      setPhase(data.status === 'waiting' ? 'waiting' : 'playing')
     })
     socket.on('gameStarted', (data: { pieces: PieceData[] }) => {
       console.log('[Pieces] gameStarted:', data.pieces.map((p) => p.type).join(' '))
